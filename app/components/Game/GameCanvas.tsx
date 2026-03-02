@@ -1,6 +1,9 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { GameStatus, PlayerState, GameConfig, LevelEntity, MonsterState } from './types';
 import { LEVEL_1 } from './levelData';
+
+// Player avatar image URL from GitHub user bonsai
+const PLAYER_AVATAR_URL = 'https://github.com/bonsai.png';
 
 interface GameCanvasProps {
   gameState: GameStatus;
@@ -12,6 +15,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, setGameState, jumpMo
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const requestRef = useRef<number>(0);
   const frameCountRef = useRef<number>(0);
+  const playerImageRef = useRef<HTMLImageElement | null>(null);
+  const [imageLoaded, setImageLoaded] = useState(false);
   const [dimensions, setDimensions] = React.useState({ width: 800, height: 600 });
 
   useEffect(() => {
@@ -27,6 +32,16 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, setGameState, jumpMo
 
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // Load player avatar image
+  useEffect(() => {
+    const img = new Image();
+    img.src = PLAYER_AVATAR_URL;
+    img.onload = () => {
+      playerImageRef.current = img;
+      setImageLoaded(true);
+    };
   }, []);
   
   // Game Constants
@@ -226,30 +241,43 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, setGameState, jumpMo
     ctx.ellipse(cx, y + p.height, p.width / 1.5, 5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Body Color
-    ctx.fillStyle = '#eab308'; // Yellow 500
+    // Draw player avatar image if loaded
+    if (imageLoaded && playerImageRef.current) {
+      // Flip the context if player is facing left
+      if (p.facing === -1) {
+        ctx.translate(cx, y + p.height / 2);
+        ctx.scale(-1, 1);
+        ctx.drawImage(playerImageRef.current, -p.width / 2, -p.height / 2, p.width, p.height);
+      } else {
+        ctx.drawImage(playerImageRef.current, cx - p.width / 2, y, p.width, p.height);
+      }
+    } else {
+      // Fallback: Draw simple humanoid shape if image not loaded
+      // Body Color
+      ctx.fillStyle = '#eab308'; // Yellow 500
 
-    // Animation Offset
-    const bob = Math.sin(frameCountRef.current * 0.2) * (Math.abs(p.vx) > 0.1 ? 3 : 1);
+      // Animation Offset
+      const bob = Math.sin(frameCountRef.current * 0.2) * (Math.abs(p.vx) > 0.1 ? 3 : 1);
 
-    // Legs
-    const legOffset = Math.sin(frameCountRef.current * 0.4) * 10 * (Math.abs(p.vx) > 0.1 ? 1 : 0);
-    ctx.fillRect(cx - 8 + legOffset, y + 30, 6, 20); // Left Leg
-    ctx.fillRect(cx + 2 - legOffset, y + 30, 6, 20); // Right Leg
+      // Legs
+      const legOffset = Math.sin(frameCountRef.current * 0.4) * 10 * (Math.abs(p.vx) > 0.1 ? 1 : 0);
+      ctx.fillRect(cx - 8 + legOffset, y + 30, 6, 20); // Left Leg
+      ctx.fillRect(cx + 2 - legOffset, y + 30, 6, 20); // Right Leg
 
-    // Torso
-    ctx.fillRect(cx - 10, y + 15 + bob, 20, 20);
+      // Torso
+      ctx.fillRect(cx - 10, y + 15 + bob, 20, 20);
 
-    // Head
-    ctx.fillStyle = '#fef08a'; // Yellow 200
-    ctx.beginPath();
-    ctx.arc(cx, y + 10 + bob, 12, 0, Math.PI * 2);
-    ctx.fill();
+      // Head
+      ctx.fillStyle = '#fef08a'; // Yellow 200
+      ctx.beginPath();
+      ctx.arc(cx, y + 10 + bob, 12, 0, Math.PI * 2);
+      ctx.fill();
 
-    // Eyes (Directional)
-    ctx.fillStyle = '#000';
-    const eyeDir = p.facing === 1 ? 4 : -4;
-    ctx.fillRect(cx + eyeDir - 2, y + 8 + bob, 4, 4);
+      // Eyes (Directional)
+      ctx.fillStyle = '#000';
+      const eyeDir = p.facing === 1 ? 4 : -4;
+      ctx.fillRect(cx + eyeDir - 2, y + 8 + bob, 4, 4);
+    }
 
     ctx.restore();
   };
